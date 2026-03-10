@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio Transcription Service | Professional AI-Powered Transcription</title>
+    <meta name="description"
+        content="Professional audio transcription service powered by advanced AI models. Fast, accurate, and secure transcription for your audio files.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <h1>🎙️ Audio Transcription</h1>
+                <p class="subtitle">Professional AI-powered transcription with advanced voice detection</p>
+            </div>
+        </header>
+
+        <!-- Sidebar: Saved Transcripts (visible by default) -->
+        <div id="sidebar" class="sidebar">
+            <button id="toggleSidebar" class="btn-secondary sidebar-toggle" aria-expanded="true"
+                aria-controls="sidebarContent" title="Toggle Saved Transcripts Sidebar">☰</button>
+            <div id="sidebarContent" class="sidebar-content">
+                <h3>Saved Transcripts</h3>
+                <div id="transcriptList" class="transcript-list">
+                    <!-- Saved transcripts populated here -->
+                </div>
+            </div>
+        </div>
+
+        <main>
+            <!-- Upload Section -->
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-box" id="uploadBox">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text-wrapper">
+                        <h2>Drag & Drop Audio File</h2>
+                        <p>or click to browse</p>
+                    </div>
+                    <input type="file" id="fileInput" accept="audio/*" hidden>
+                    <p class="supported-formats">MP3 • WAV • FLAC • M4A • OGG • OPUS</p>
+                </div>
+
+                <div class="options">
+                    <label class="option">
+                        <input type="checkbox" id="enableVAD" checked>
+                        <span>Voice Activity Detection</span>
+                    </label>
+                    <label class="option">
+                        <input type="checkbox" id="enableNoiseRemoval" checked>
+                        <span>Noise Removal</span>
+                    </label>
+                    <label class="option">
+                        <span>Backend Engine:</span>
+                        <select id="backend">
+                            <option value="parakeet" selected>Parakeet (Recommended)</option>
+                            <!-- <option value="whisper">Whisper</option> -->
+                        </select>
+                    </label>
+                </div>
+
+                <button id="transcribeBtn" class="btn-primary" disabled>
+                    Start Transcription
+                </button>
+            </div>
+
+            <!-- Processing Section -->
+            <div class="processing-section hidden" id="processingSection">
+                <div class="spinner"></div>
+                <h2>Processing Your Audio...</h2>
+                <p id="processingStatus">Analyzing audio file</p>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section hidden" id="resultsSection">
+                <div class="results-header">
+                    <h2>✅ Transcription Complete</h2>
+                    <div class="results-actions">
+                        <button id="downloadBtn" class="btn-secondary" disabled>Download</button>
+                        <button id="saveBtn" class="btn-secondary" disabled>Save</button>
+                        <button id="backToProcessingBtn" class="btn-secondary hidden">Back</button>
+                        <button id="newTranscriptionBtn" class="btn-secondary">New</button>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Processing Time</span>
+                        <span class="stat-value" id="processingTime">-</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Audio Duration</span>
+                        <span class="stat-value" id="audioDuration">-</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Chunks Processed</span>
+                        <span class="stat-value" id="chunksProcessed">-</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">VAD Enabled</span>
+                        <span class="stat-value" id="vadStatus">-</span>
+                    </div>
+                </div>
+
+                <div class="transcription-box">
+                    <div class="transcription-header">
+                        <div class="transcript-info">
+                            <h3>Transcription Text</h3>
+                            <div class="transcript-filename" id="transcriptFilename">-</div>
+                            <div class="transcript-savedat" id="transcriptSavedAt"></div>
+                        </div>
+                        <button id="copyBtn" class="btn-copy">Copy</button>
+                    </div>
+                    <div class="transcription-content" id="transcriptionText"></div>
+                </div>
+
+                <div class="metadata-section">
+                    <h3>Processing Details</h3>
+                    <pre id="metadataContent"></pre>
+                </div>
+            </div>
+
+            <!-- Error Section -->
+            <div class="error-section hidden" id="errorSection">
+                <div class="error-icon">⚠️</div>
+                <h2>Oops! Something Went Wrong</h2>
+                <p id="errorMessage"></p>
+                <button id="retryBtn" class="btn-primary">Try Again</button>
+            </div>
+        </main>
+
+
+    </div>
+
+    <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Sweet confirm modal (replaces native confirm) -->
+    <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"
+        aria-hidden="true">
+        <div class="modal-overlay" id="modalOverlay"></div>
+        <div class="modal-dialog" role="document">
+            <h3 id="confirmTitle">Confirm Action</h3>
+            <p id="confirmMessage">Are you sure you want to proceed?</p>
+            <div class="modal-actions">
+                <button id="confirmCancel" class="btn-secondary">Cancel</button>
+                <button id="confirmOk" class="btn-primary btn-success">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+
+</html>
