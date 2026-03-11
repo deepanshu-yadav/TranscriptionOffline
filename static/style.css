@@ -62,6 +62,74 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+/* Mode toggles */
+.mode-toggle {
+    display: inline-flex;
+    background: var(--bg-secondary);
+    padding: 0.25rem;
+    border-radius: 12px;
+    margin-top: 1rem;
+    border: 1px solid var(--border-color);
+}
+
+.mode-toggle button {
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-secondary);
+    transition: all var(--transition-short);
+}
+
+.mode-toggle button.active {
+    background: var(--primary-color);
+    color: white;
+    box-shadow: var(--shadow-sm);
+}
+
+.testing-section {
+    background: var(--bg-card);
+    border-radius: 24px;
+    padding: 2.5rem;
+    box-shadow: var(--shadow-2xl);
+    border: 1px solid var(--border-color);
+    backdrop-filter: blur(10px);
+}
+
+.test-results-section {
+    background: var(--bg-card);
+    border-radius: 24px;
+    padding: 2.5rem;
+    margin-top: 2rem;
+    border: 1px solid var(--border-color);
+}
+
+.audio-players-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.audio-player-wrapper {
+    background: var(--bg-secondary);
+    padding: 1.5rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+}
+
+.audio-player-wrapper h4 {
+    margin-bottom: 0.75rem;
+    color: var(--accent-light);
+}
+
+.audio-player-wrapper audio {
+    width: 100%;
+    outline: none;
+}
+
 .container {
     max-width: 1200px;
     margin: 0 auto;
@@ -207,6 +275,29 @@ h1 {
     50% {
         transform: translateY(-10px);
     }
+}
+
+.dashboard-box {
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 2rem;
+    text-align: center;
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(124, 58, 237, 0.05) 100%);
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+}
+
+.dashboard-box h2 {
+    color: var(--text-primary);
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+    font-size: 1.5rem;
+}
+
+.dashboard-box p {
+    color: var(--text-secondary);
+    font-size: 1rem;
 }
 
 .upload-box h2 {

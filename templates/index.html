@@ -16,6 +16,10 @@
             <div class="header-content">
                 <h1>🎙️ Audio Transcription</h1>
                 <p class="subtitle">Professional AI-powered transcription with advanced voice detection</p>
+                <div class="mode-toggle">
+                    <button id="modeUploadBtn" class="btn-primary active">Upload Mode</button>
+                    <button id="modeTestingBtn" class="btn-secondary">Testing Mode</button>
+                </div>
             </div>
         </header>
 
@@ -67,73 +71,130 @@
                 </button>
             </div>
 
-            <!-- Processing Section -->
-            <div class="processing-section hidden" id="processingSection">
-                <div class="spinner"></div>
-                <h2>Processing Your Audio...</h2>
-                <p id="processingStatus">Analyzing audio file</p>
-                <div class="progress-bar">
-                    <div class="progress-fill" id="progressFill"></div>
-                </div>
-            </div>
+            <!-- Testing Section -->
+            <div class="testing-section hidden" id="testingSection">
+                <div class="upload-box" id="testUploadBox" style="padding: 1.5rem;">
+                    <div class="upload-text-wrapper">
+                        <div class="upload-icon">🎧</div>
+                        <h2>Select Audio for Testing</h2>
+                        <p>Click to browse and select an audio file</p>
 
-            <!-- Results Section -->
-            <div class="results-section hidden" id="resultsSection">
-                <div class="results-header">
-                    <h2>✅ Transcription Complete</h2>
-                    <div class="results-actions">
-                        <button id="downloadBtn" class="btn-secondary" disabled>Download</button>
-                        <button id="saveBtn" class="btn-secondary" disabled>Save</button>
-                        <button id="backToProcessingBtn" class="btn-secondary hidden">Back</button>
-                        <button id="newTranscriptionBtn" class="btn-secondary">New</button>
-                    </div>
-                </div>
-
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <span class="stat-label">Processing Time</span>
-                        <span class="stat-value" id="processingTime">-</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label">Audio Duration</span>
-                        <span class="stat-value" id="audioDuration">-</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label">Chunks Processed</span>
-                        <span class="stat-value" id="chunksProcessed">-</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label">VAD Enabled</span>
-                        <span class="stat-value" id="vadStatus">-</span>
-                    </div>
-                </div>
-
-                <div class="transcription-box">
-                    <div class="transcription-header">
-                        <div class="transcript-info">
-                            <h3>Transcription Text</h3>
-                            <div class="transcript-filename" id="transcriptFilename">-</div>
-                            <div class="transcript-savedat" id="transcriptSavedAt"></div>
+                        <div id="selectedTestInfo" class="hidden"
+                            style="margin-top: 1rem; color: var(--primary-light); font-weight: bold;">
+                            Selected: <span id="selectedTestFilename"></span>
                         </div>
-                        <button id="copyBtn" class="btn-copy">Copy</button>
                     </div>
-                    <div class="transcription-content" id="transcriptionText"></div>
                 </div>
-
-                <div class="metadata-section">
-                    <h3>Processing Details</h3>
-                    <pre id="metadataContent"></pre>
-                </div>
+                <input type="file" id="testFileInput" accept=".mp3,.wav,.flac,.m4a,.ogg,.opus" class="hidden">
             </div>
 
-            <!-- Error Section -->
-            <div class="error-section hidden" id="errorSection">
-                <div class="error-icon">⚠️</div>
-                <h2>Oops! Something Went Wrong</h2>
-                <p id="errorMessage"></p>
-                <button id="retryBtn" class="btn-primary">Try Again</button>
+            <div class="options">
+                <label class="option">
+                    <input type="checkbox" id="testBandpass" checked>
+                    <span>1. Bandpass Filter (300-3400Hz)</span>
+                </label>
+                <label class="option">
+                    <input type="checkbox" id="testNoiseReduce" checked>
+                    <span>2. Spectral Noise Reduction</span>
+                </label>
+                <label class="option">
+                    <input type="checkbox" id="testDeepFilter" checked>
+                    <span>3. DeepFilterNet (AI)</span>
+                </label>
+                <label class="option">
+                    <input type="checkbox" id="testVAD" checked>
+                    <span>4. VAD (Voice Activity Detection)</span>
+                </label>
             </div>
-        </main>
+
+            <button id="runTestBtn" class="btn-primary" disabled>
+                Run Test Pipeline
+            </button>
+    </div>
+
+    <!-- Processing Section -->
+    <div class="processing-section hidden" id="processingSection">
+        <div class="spinner"></div>
+        <h2>Processing Your Audio...</h2>
+        <p id="processingStatus">Analyzing audio file</p>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+
+    <!-- Testing Results Section -->
+    <div class="test-results-section hidden" id="testResultsSection">
+        <h2>Test Pipeline Results</h2>
+        <button id="backToTestBtn" class="btn-secondary" style="margin-bottom: 1rem;">Back to Setup</button>
+
+        <div id="generatedTranscriptOuter" class="hidden"
+            style="margin-top: 1rem; margin-bottom: 1rem; background: var(--bg-card); padding: 1rem; border-radius: 6px; text-align: left; border: 1px solid var(--primary-light);">
+            <h4 style="color: var(--primary-light);">Generated Transcript</h4>
+            <p id="generatedTranscriptText" style="margin-top: 0.5rem;"></p>
+        </div>
+
+        <div id="testAudioPlayers" class="audio-players-container">
+            <!-- Audio players mapped here dynamically -->
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div class="results-section hidden" id="resultsSection">
+        <div class="results-header">
+            <h2>✅ Transcription Complete</h2>
+            <div class="results-actions">
+                <button id="downloadBtn" class="btn-secondary" disabled>Download</button>
+                <button id="saveBtn" class="btn-secondary" disabled>Save</button>
+                <button id="backToProcessingBtn" class="btn-secondary hidden">Back</button>
+                <button id="newTranscriptionBtn" class="btn-secondary">New</button>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Processing Time</span>
+                <span class="stat-value" id="processingTime">-</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Audio Duration</span>
+                <span class="stat-value" id="audioDuration">-</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Chunks Processed</span>
+                <span class="stat-value" id="chunksProcessed">-</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">VAD Enabled</span>
+                <span class="stat-value" id="vadStatus">-</span>
+            </div>
+        </div>
+
+        <div class="transcription-box">
+            <div class="transcription-header">
+                <div class="transcript-info">
+                    <h3>Transcription Text</h3>
+                    <div class="transcript-filename" id="transcriptFilename">-</div>
+                    <div class="transcript-savedat" id="transcriptSavedAt"></div>
+                </div>
+                <button id="copyBtn" class="btn-copy">Copy</button>
+            </div>
+            <div class="transcription-content" id="transcriptionText"></div>
+        </div>
+
+        <div class="metadata-section">
+            <h3>Processing Details</h3>
+            <pre id="metadataContent"></pre>
+        </div>
+    </div>
+
+    <!-- Error Section -->
+    <div class="error-section hidden" id="errorSection">
+        <div class="error-icon">⚠️</div>
+        <h2>Oops! Something Went Wrong</h2>
+        <p id="errorMessage"></p>
+        <button id="retryBtn" class="btn-primary">Try Again</button>
+    </div>
+    </main>
 
 
     </div>

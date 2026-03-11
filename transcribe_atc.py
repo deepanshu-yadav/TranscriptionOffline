@@ -281,6 +281,61 @@ class AudioTranscriptionPipeline:
             print("Install with: pip install noisereduce")
             return audio
 
+    def apply_deepfilternet(self, audio: np.ndarray) -> np.ndarray:
+        """
+        Apply DeepFilterNet for AI-based noise reduction.
+        """
+        print("Applying DeepFilterNet...")
+        try:
+            from df.enhance import enhance, init_df, load_audio, save_audio
+            import tempfile
+            import os
+            
+            # DeepFilterNet typically expects a file or tensor. 
+            # Easiest way to interface with numpy array is via temp file if not matching exactly DF's tensor format, 
+            # though DF also provides tensor support. Let's use a tempfile for robust compatibility.
+            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+                temp_path = tmp.name
+                
+            # Write temp audio
+            sf.write(temp_path, audio, self.sample_rate)
+            
+            # Load DF model
+            model, df_state, _ = init_df()  # Loads default model
+            
+            # Process
+            audio_df, _ = load_audio(temp_path, sr=df_state.sr())
+            enhanced = enhance(model, df_state, audio_df)
+            
+            # Save and load back to numpy
+            with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp2:
+                out_path = tmp2.name
+                
+            save_audio(out_path, enhanced, df_state.sr())
+            
+            # Reload as numpy
+            denoised_audio, _ = self.load_audio(out_path)
+            
+            # Restore volume scale to prevent feeble output (normalize to [-0.9, 0.9])
+            denoised_audio = denoised_audio.astype(np.float32)
+            max_val = np.max(np.abs(denoised_audio))
+            if max_val > 0:
+                denoised_audio = (denoised_audio / max_val) * 0.9
+                    
+            # Cleanup
+            os.remove(temp_path)
+            os.remove(out_path)
+            
+            return denoised_audio
+            
+        except ImportError:
+            print("Warning: deepfilternet not installed. Skipping DeepFilterNet.")
+            print("Install with: pip install deepfilternet")
+            return audio
+        except Exception as e:
+            print(f"Error applying DeepFilterNet: {e}")
+            return audio
+
     def apply_bandpass_filter(self, 
                             audio: np.ndarray, 
                             lowcut: float = 300.0, 
@@ -498,6 +553,64 @@ class AudioTranscriptionPipeline:
         print(f"\nTranscription complete in {time.time() - start_time:.2f}s")
         print(f"Transcribed text: {result['text'][:100]}...")
         return output
+
+    def process_audio_steps(self,
+                            audio_path: str,
+                            apply_bandpass: bool = False,
+                            apply_spectral_noise_reduction: bool = False,
+                            apply_deepfilternet: bool = False,
+                            apply_vad: bool = False,
+                            vad_threshold: float = 0.5,
+                            noise_reduction_prop: float = 0.75,
+                            output_dir: str = "output/testing") -> Dict:
+        """
+        Run the pipeline step-by-step for testing and return paths to the intermediate files.
+        """
+        os.makedirs(output_dir, exist_ok=True)
+        results = {}
+        
+        # 1. Original
+        audio, sr = self.load_audio(audio_path)
+        orig_path = os.path.join(output_dir, "step_0_original.wav")
+        sf.write(orig_path, audio, sr)
+        results['original'] = orig_path
+        
+        current_audio = audio
+        
+        # 2. Bandpass Filter
+        if apply_bandpass:
+            current_audio = self.apply_bandpass_filter(current_audio, lowcut=300.0, highcut=3400.0)
+            bp_path = os.path.join(output_dir, "step_1_bandpass.wav")
+            sf.write(bp_path, current_audio, sr)
+            results['bandpass'] = bp_path
+            
+        # 3. Spectral Noise Reduction
+        if apply_spectral_noise_reduction:
+            current_audio = self.remove_noise(current_audio, prop_decrease=noise_reduction_prop)
+            snr_path = os.path.join(output_dir, "step_2_spectral_nr.wav")
+            sf.write(snr_path, current_audio, sr)
+            results['spectral_nr'] = snr_path
+            
+        # 4. DeepFilterNet
+        if apply_deepfilternet:
+            current_audio = self.apply_deepfilternet(current_audio)
+            df_path = os.path.join(output_dir, "step_3_deepfilternet.wav")
+            sf.write(df_path, current_audio, sr)
+            results['deepfilternet'] = df_path
+            
+        # 5. VAD
+        if apply_vad:
+            speech_timestamps = self.apply_vad(current_audio, threshold=vad_threshold)
+            current_audio = self.extract_speech_segments(current_audio, speech_timestamps)
+            vad_path = os.path.join(output_dir, "step_4_vad.wav")
+            sf.write(vad_path, current_audio, sr)
+            results['vad'] = vad_path
+            
+        # 6. Transcribe final processed audio
+        transcription_result = self.transcribe(current_audio)
+        results['transcription'] = transcription_result.get('text', '')
+            
+        return results
     
     def save_transcription(self, result: Dict, output_path: str):
         """Save transcription result to JSON file"""

@@ -265,6 +265,116 @@ def delete_transcription(tid):
         db.session.rollback()
         return jsonify({'error': 'Failed to delete transcription', 'details': str(e)}), 500
 
+# ==========================================
+# Testing Dashboard Endpoints
+# ==========================================
+
+import re
+
+def parse_noisy_transcripts():
+    """Parse the true transcripts from noisy_transcript.txt"""
+    transcript_file = os.path.join('noisy_audio', 'noisy_transcript.txt')
+    transcripts = {}
+    if os.path.exists(transcript_file):
+        with open(transcript_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                # Format is roughly: 1 -> transcript text... or similar
+                match = re.search(r'(\d+)\s*->\s*(.*)', line)
+                if match:
+                    audio_num = match.group(1)
+                    text = match.group(2).strip()
+                    transcripts[f"audio_{audio_num}.wav"] = text
+    return transcripts
+
+@app.route('/api/test_cases', methods=['GET'])
+def get_test_cases():
+    """Return list of test audio files and their true transcripts"""
+    try:
+        transcripts = parse_noisy_transcripts()
+        
+        test_cases = []
+        noisy_dir = 'noisy_audio'
+        if os.path.exists(noisy_dir):
+            for file in os.listdir(noisy_dir):
+                if file.endswith('.wav'):
+                    test_cases.append({
+                        'filename': file,
+                        'transcript': transcripts.get(file, "Transcript not available.")
+                    })
+        
+        # Sort by natural filename order
+        test_cases.sort(key=lambda x: x['filename'])
+        return jsonify({'success': True, 'test_cases': test_cases})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/run_test', methods=['POST'])
+def run_test_endpoint():
+    """Run step-by-step transcription on an uploaded audio file"""
+    try:
+        # Handle file upload from FormData
+        if 'file' not in request.files:
+            return jsonify({'error': 'No audio file uploaded'}), 400
+        
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'error': 'No file selected'}), 400
+        
+        filename = secure_filename(file.filename)
+        
+        # Save uploaded file to a temp location
+        test_upload_dir = os.path.join(app.config['OUTPUT_FOLDER'], 'test_uploads')
+        os.makedirs(test_upload_dir, exist_ok=True)
+        filepath = os.path.join(test_upload_dir, filename)
+        file.save(filepath)
+        
+        # Parse boolean form fields (FormData sends strings)
+        apply_bandpass = request.form.get('apply_bandpass', 'false') == 'true'
+        apply_noise_reduce = request.form.get('apply_noise_reduce', 'false') == 'true'
+        apply_deepfilternet = request.form.get('apply_deep_filter', 'false') == 'true'
+        apply_vad = request.form.get('apply_vad', 'false') == 'true'
+            
+        from transcribe_atc import AudioTranscriptionPipeline
+        pipeline = AudioTranscriptionPipeline(backend="parakeet", parakeet_model_dir="float16_onnx", use_gpu=False)
+        
+        test_output_dir = os.path.join(app.config['OUTPUT_FOLDER'], 'testing')
+        
+        results = pipeline.process_audio_steps(
+            audio_path=filepath,
+            apply_bandpass=apply_bandpass,
+            apply_spectral_noise_reduction=apply_noise_reduce,
+            apply_deepfilternet=apply_deepfilternet,
+            apply_vad=apply_vad,
+            output_dir=test_output_dir
+        )
+        
+        # Convert local file paths into URLs
+        audio_urls = {}
+        transcription_text = ""
+        for step, out_path in results.items():
+            if step == 'transcription':
+                transcription_text = out_path
+                continue
+            base_filename = os.path.basename(out_path)
+            audio_urls[step] = f"/api/audio/testing/{base_filename}"
+            
+        return jsonify({
+            'success': True,
+            'audio_urls': audio_urls,
+            'transcription': transcription_text
+        })
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/audio/testing/<filename>')
+def serve_test_audio(filename):
+    """Serve the generated audio files for playback"""
+    test_output_dir = os.path.join(app.config['OUTPUT_FOLDER'], 'testing')
+    return send_from_directory(test_output_dir, filename)
+
+# ==========================================
 
 @app.route('/api/health', methods=['GET'])
 def health():
@@ -278,7 +388,7 @@ def health():
 
 if __name__ == '__main__':
     print("\n" + "="*60)
-    print("🎙️  Audio Transcription API Server")
+    print("   Audio Transcription API Server")
     print("="*60)
     print(f"Upload folder: {os.path.abspath(UPLOAD_FOLDER)}")
     print(f"Output folder: {os.path.abspath(OUTPUT_FOLDER)}")

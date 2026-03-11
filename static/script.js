@@ -23,7 +23,25 @@ const toggleSidebar = document.getElementById('toggleSidebar');
 const transcriptList = document.getElementById('transcriptList');
 const backToProcessingBtn = document.getElementById('backToProcessingBtn');
 
+// Testing elements
+const modeUploadBtn = document.getElementById('modeUploadBtn');
+const modeTestingBtn = document.getElementById('modeTestingBtn');
+const testingSection = document.getElementById('testingSection');
+const testUploadBox = document.getElementById('testUploadBox');
+const testFileInput = document.getElementById('testFileInput');
+const selectedTestInfo = document.getElementById('selectedTestInfo');
+const selectedTestFilename = document.getElementById('selectedTestFilename');
+const testBandpass = document.getElementById('testBandpass');
+const testNoiseReduce = document.getElementById('testNoiseReduce');
+const testDeepFilter = document.getElementById('testDeepFilter');
+const testVAD = document.getElementById('testVAD');
+const runTestBtn = document.getElementById('runTestBtn');
+const testResultsSection = document.getElementById('testResultsSection');
+const testAudioPlayers = document.getElementById('testAudioPlayers');
+const backToTestBtn = document.getElementById('backToTestBtn');
+
 let selectedFile = null;
+let selectedTestFile = null;
 let lastTranscription = null;
 // Track whether a transcription request is currently in progress (UI-wise)
 let isProcessing = false;
@@ -320,6 +338,146 @@ function resetUI() {
 // Button handlers
 newTranscriptionBtn.addEventListener('click', resetUI);
 retryBtn.addEventListener('click', resetUI);
+
+// Mode Toggle Handlers
+modeUploadBtn.addEventListener('click', () => {
+    modeUploadBtn.classList.add('active');
+    modeUploadBtn.classList.replace('btn-secondary', 'btn-primary');
+    modeTestingBtn.classList.remove('active');
+    modeTestingBtn.classList.replace('btn-primary', 'btn-secondary');
+
+    uploadSection.classList.remove('hidden');
+    testingSection.classList.add('hidden');
+    testResultsSection.classList.add('hidden');
+    resetUI();
+});
+
+modeTestingBtn.addEventListener('click', () => {
+    modeTestingBtn.classList.add('active');
+    modeTestingBtn.classList.replace('btn-secondary', 'btn-primary');
+    modeUploadBtn.classList.remove('active');
+    modeUploadBtn.classList.replace('btn-primary', 'btn-secondary');
+
+    uploadSection.classList.add('hidden');
+    testingSection.classList.remove('hidden');
+    resultsSection.classList.add('hidden');
+    errorSection.classList.add('hidden');
+    testResultsSection.classList.add('hidden');
+
+    // Reset test file selection
+    selectedTestFile = null;
+    selectedTestInfo.classList.add('hidden');
+    runTestBtn.disabled = true;
+});
+
+// Test Dashboard - Native File Upload
+testUploadBox.addEventListener('click', () => {
+    testFileInput.click();
+});
+
+testFileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const allowedTypes = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/mp4', 'audio/ogg', 'audio/opus'];
+    if (!allowedTypes.includes(file.type) && !file.name.match(/\.(mp3|wav|flac|m4a|ogg|opus)$/i)) {
+        showError('Invalid file type. Please upload an audio file (MP3, WAV, FLAC, M4A, OGG, OPUS).');
+        return;
+    }
+
+    selectedTestFile = file;
+    selectedTestFilename.textContent = `${file.name} (${formatFileSize(file.size)})`;
+    selectedTestInfo.classList.remove('hidden');
+    testUploadBox.querySelector('h2').textContent = `Selected: ${file.name}`;
+    testUploadBox.querySelector('p').textContent = `Size: ${formatFileSize(file.size)}`;
+    runTestBtn.disabled = false;
+});
+
+runTestBtn.addEventListener('click', async () => {
+    if (!selectedTestFile) return;
+
+    testingSection.classList.add('hidden');
+    showProcessing();
+
+    try {
+        const formData = new FormData();
+        formData.append('file', selectedTestFile);
+        formData.append('apply_bandpass', testBandpass.checked);
+        formData.append('apply_noise_reduce', testNoiseReduce.checked);
+        formData.append('apply_deep_filter', testDeepFilter.checked);
+        formData.append('apply_vad', testVAD.checked);
+
+        const res = await fetch('/api/run_test', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+            clearInterval(window.statusInterval);
+            processingSection.classList.add('hidden');
+            testResultsSection.classList.remove('hidden');
+
+            // Show generated transcript (these elements are now inside testResultsSection)
+            const genTranscriptOuter = document.getElementById('generatedTranscriptOuter');
+            const genTranscriptText = document.getElementById('generatedTranscriptText');
+            const trueBox = document.getElementById('trueTranscriptBox');
+            const trueText = document.getElementById('trueTranscriptText');
+
+            if (genTranscriptOuter && genTranscriptText) {
+                genTranscriptOuter.classList.remove('hidden');
+                genTranscriptText.textContent = data.transcription || "No transcription generated.";
+            }
+
+            renderTestPlayers(data.audio_urls);
+        } else {
+            showError(data.error || "Test pipeline failed");
+        }
+    } catch (e) {
+        showError("Test execution failed: " + e.message);
+    }
+});
+
+backToTestBtn.addEventListener('click', () => {
+    testResultsSection.classList.add('hidden');
+    testingSection.classList.remove('hidden');
+    // Reset the upload box text
+    testUploadBox.querySelector('h2').textContent = 'Select Audio for Testing';
+    testUploadBox.querySelector('p').textContent = 'Click to browse and select an audio file';
+});
+
+function renderTestPlayers(urls) {
+    testAudioPlayers.innerHTML = '';
+
+    // Define the sequence to display
+    const sequence = [
+        { key: 'original', label: '1. Original Audio' },
+        { key: 'bandpass', label: '2. Post-Bandpass Filter' },
+        { key: 'spectral_nr', label: '3. Post-Spectral Noise Reduction' },
+        { key: 'deepfilternet', label: '4. Post-DeepFilterNet' },
+        { key: 'vad', label: '5. Post-VAD (Speech Only)' }
+    ];
+
+    sequence.forEach(step => {
+        if (urls[step.key]) {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'audio-player-wrapper';
+
+            const title = document.createElement('h4');
+            title.textContent = step.label;
+
+            const audio = document.createElement('audio');
+            audio.controls = true;
+            // Add timestamp query parameter to bypass browser caching for repeated runs
+            audio.src = urls[step.key] + '?t=' + new Date().getTime();
+
+            wrapper.appendChild(title);
+            wrapper.appendChild(audio);
+            testAudioPlayers.appendChild(wrapper);
+        }
+    });
+}
 
 // Back to processing button behavior
 if (backToProcessingBtn) {
